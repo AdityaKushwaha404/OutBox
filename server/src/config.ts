@@ -1,0 +1,43 @@
+import dotenv from "dotenv";
+import { fileURLToPath } from "node:url";
+import { z } from "zod";
+
+dotenv.config({
+  path: fileURLToPath(new URL("../../.env", import.meta.url)),
+  quiet: true,
+});
+const positive = (fallback: number) =>
+  z.coerce.number().int().positive().default(fallback);
+export const config = z
+  .object({
+    APP_URL: z.string().url().default("http://localhost:5173"),
+    API_PORT: positive(4000),
+    DATABASE_URL: z.string().url(),
+    REDIS_URL: z.string().url(),
+    ELASTICSEARCH_URL: z.string().url(),
+    ELASTICSEARCH_INDEX: z
+      .string()
+      .regex(/^[a-z0-9][a-z0-9_-]*$/)
+      .default("outbox-emails-v1"),
+    SESSION_SECRET: z.string().min(32),
+    ENCRYPTION_KEY: z.string().regex(/^[a-f0-9]{64}$/i),
+    GOOGLE_CLIENT_ID: z.string().default(""),
+    GOOGLE_CLIENT_SECRET: z.string().default(""),
+    SLACK_CLIENT_ID: z.string().default(""),
+    SLACK_CLIENT_SECRET: z.string().default(""),
+    SLACK_REDIRECT_URI: z.string().optional(),
+    QUEUE_ADMIN_EMAILS: z.string().default(""),
+    WORKER_CONCURRENCY: positive(8),
+    MIN_DELAY_SECONDS: positive(2),
+    MAX_EMAILS_PER_HOUR: positive(200),
+    ETHEREAL_ACCOUNTS: z.string().optional(),
+  })
+  .parse(process.env);
+export const origin = new URL(config.APP_URL).origin;
+export const secureCookies = origin.startsWith("https://");
+export const admins = new Set(
+  config.QUEUE_ADMIN_EMAILS.toLowerCase()
+    .split(",")
+    .map((v) => v.trim())
+    .filter(Boolean),
+);

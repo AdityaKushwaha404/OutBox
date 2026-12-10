@@ -1,0 +1,25 @@
+{
+  "name": "outbox-scheduler",
+  "version": "1.0.0",
+  "private": true,
+  "engines": {
+    "node": ">=22.12.0"
+  },
+  "workspaces": [
+    "server",
+    "web"
+  ],
+  "scripts": {
+    "dev": "concurrently -k -n api,worker,web \"npm:api\" \"npm:worker\" \"npm:web\"",
+    "api": "npm run dev -w server",
+    "worker": "npm run worker -w server",
+    "web": "npm run dev -w web",
+    "setup:senders": "npm run setup:senders -w server",
+    "build": "npm run build --workspaces",
+    "setup:env": "node scripts/setup-env.mjs"
+  },
+  "devDependencies": {
+    "concurrently": "^10.1.0",
+    "typescript": "~5.9.3"
+  }
+}
