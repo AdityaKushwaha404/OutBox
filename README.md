@@ -10,15 +10,14 @@ To record the live integration, sign in with Google, connect a Slack channel, th
 
 ## Deploy on Render
 
-The root [Render Blueprint](render.yaml) uses Render's native Node runtime. It creates the web/API service, a separate background worker, managed PostgreSQL and Redis-compatible Key Value. Mailbox search uses PostgreSQL, so no separate search service is required. The Blueprint uses Render's smallest paid plans because this app needs a continuously running worker and outbound SMTP on port 587. Check Render's [free instance limits](https://render.com/docs/free) before changing these plans; free web services cannot send outbound SMTP on port 587, free Postgres expires after 30 days, and free services do not include a background worker.
+The root [Render Blueprint](render.yaml) uses Render's native Node runtime and only free compute plans: a web/API service, PostgreSQL, and Redis-compatible Key Value. It demonstrates Google login, the dashboard, scheduling records and mailbox search. The web service does not run a delivery worker, so scheduled emails remain pending and delivery-triggered Slack alerts do not run. Use the local setup for the complete delivery demonstration.
 
 1. Push this repository to GitHub.
-2. In Render, choose **New → Blueprint**, connect the repository and apply `render.yaml`. Render builds with Node.js 22.12, then starts the web service and worker separately. The blueprint generates and shares the session and encryption secrets between them.
-3. After the first deploy, open the `outbox-api` service and copy its `https://…onrender.com` URL. In Google Cloud, create a Web application OAuth client and register `https://YOUR_RENDER_HOST/api/auth/google/callback` as an authorized redirect URI. In the Render dashboard, add that client's `GOOGLE_CLIENT_ID` and `GOOGLE_CLIENT_SECRET` to `outbox-api`, then redeploy. The app URL is wired to Render's assigned service URL automatically.
-4. In the `outbox-api` service's **Shell**, run `npm run setup:senders -w server`. This provisions the Ethereal test senders in PostgreSQL. Render Shell is available on the paid plan used by this blueprint. If using a custom domain, update `APP_URL` to that HTTPS origin and use its callback URL in Google OAuth.
-5. Open `https://YOUR_RENDER_HOST/api/health`, then sign in and schedule [the sample lead file](demo/leads.csv). Add your verified Google email to `QUEUE_ADMIN_EMAILS` in `outbox-api` to enable the queue monitor.
+2. In Render, choose **New → Blueprint**, connect the repository and apply `render.yaml`. The blueprint generates the session and encryption secrets. It initializes the test sender accounts at startup over HTTPS, so no Render Shell is required. If automatic sender setup fails, supply existing Ethereal accounts via `ETHEREAL_ACCOUNTS` in the web service environment and redeploy.
+3. After the first deploy, copy the `outbox-api` service's HTTPS URL. In Google Cloud, create a Web application OAuth client and register `https://YOUR_RENDER_HOST/api/auth/google/callback` as an authorized redirect URI. Add `GOOGLE_CLIENT_ID` and `GOOGLE_CLIENT_SECRET` to the `outbox-api` environment and redeploy.
+4. Open `https://YOUR_RENDER_HOST/api/health`, then sign in and schedule [the sample lead file](demo/leads.csv). The schedule is saved in PostgreSQL. You can add `QUEUE_ADMIN_EMAILS` to enable the queue monitor, which will remain empty without the worker.
 
-Slack alerts are optional. Set `SLACK_CLIENT_ID` and `SLACK_CLIENT_SECRET` on `outbox-api`, register `https://YOUR_RENDER_HOST/api/auth/slack/callback` in the Slack app, and redeploy. To use a custom domain, set `APP_URL` and register the custom domain's callback URL with Google and Slack.
+See [Render free tier limits](https://render.com/docs/free): the web service sleeps when idle, PostgreSQL expires after 30 days, and Key Value is not persistent. Free web services cannot send SMTP on port 587 and free background workers are unavailable. The local worker and SMTP implementation remain available for the full assignment demo.
 
 ## Run locally
 

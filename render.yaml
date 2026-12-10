@@ -10,9 +10,9 @@ services:
   - type: web
     name: outbox-api
     runtime: node
-    plan: 0.5c-512mb
+    plan: free
     buildCommand: npm ci --include=dev && npm run build
-    startCommand: npm run start -w server
+    startCommand: node server/dist/setup-senders.js && npm run start -w server
     healthCheckPath: /api/health
     envVars:
       - fromGroup: outbox-secrets
@@ -33,29 +33,11 @@ services:
           name: outbox-redis
           property: connectionString
 
-  - type: worker
-    name: outbox-worker
-    runtime: node
-    plan: 0.5c-512mb
-    buildCommand: npm ci --include=dev && npm run build
-    startCommand: npm run start:worker -w server
-    envVars:
-      - fromGroup: outbox-secrets
-      - key: DATABASE_URL
-        fromDatabase:
-          name: outbox-postgres
-          property: connectionString
-      - key: REDIS_URL
-        fromService:
-          type: keyvalue
-          name: outbox-redis
-          property: connectionString
-
   - type: keyvalue
     name: outbox-redis
-    plan: 256mb
+    plan: free
     maxmemoryPolicy: noeviction
-    persistenceMode: journal-snapshot
+    persistenceMode: "off"
     ipAllowList: []
 
 databases:
@@ -63,5 +45,5 @@ databases:
     databaseName: outbox
     user: outbox
     postgresMajorVersion: "16"
-    plan: 0.1c-256mb
+    plan: free
     ipAllowList: []
