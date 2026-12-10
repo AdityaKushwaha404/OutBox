@@ -121,7 +121,7 @@ const errors: express.ErrorRequestHandler = (err, _req, res, _next) => {
     .json({ error: "The request could not be completed. Please try again." });
 };
 app.use(errors);
-const server = app.listen(config.API_PORT, "127.0.0.1", () =>
+const server = app.listen(config.API_PORT, config.API_HOST, () =>
   console.log("Outbox API listening on port", config.API_PORT),
 );
 function close() {

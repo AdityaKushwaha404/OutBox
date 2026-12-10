@@ -11,6 +11,7 @@ const positive = (fallback: number) =>
 export const config = z
   .object({
     APP_URL: z.string().url().default("http://localhost:5173"),
+    API_HOST: z.string().min(1).default("127.0.0.1"),
     API_PORT: positive(4000),
     DATABASE_URL: z.string().url(),
     REDIS_URL: z.string().url(),
@@ -32,7 +33,7 @@ export const config = z
     MAX_EMAILS_PER_HOUR: positive(200),
     ETHEREAL_ACCOUNTS: z.string().optional(),
   })
-  .parse(process.env);
+  .parse({ ...process.env, API_PORT: process.env.PORT || process.env.API_PORT });
 export const origin = new URL(config.APP_URL).origin;
 export const secureCookies = origin.startsWith("https://");
 export const admins = new Set(

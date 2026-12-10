@@ -8,6 +8,26 @@ Outbox schedules batches of email through Ethereal and tracks each recipient fro
 
 To record the live integration, sign in with Google, connect a Slack channel, then schedule the sample CSV with a fresh sender and an hourly cap of 1. Show the alert in Slack alongside the sent message and the deferred rows in Outbox.
 
+## Deploy to a public URL
+
+The [deployment Compose file](deploy/compose.yaml) runs the compiled web app, API and background worker on one Linux host with PostgreSQL, Redis and Elasticsearch on a private network. Caddy handles public HTTPS. The database, queue, index and certificates use persistent Docker volumes.
+
+1. Choose a Linux server with Docker Engine, Compose v2, persistent storage and outbound access to `smtp.ethereal.email:587`. Point a public hostname at the server and allow inbound TCP 80 and 443. For Elasticsearch 8.17, set the host's `vm.max_map_count` to at least `1048576`. [Caddy HTTPS prerequisites](https://caddyserver.com/docs/automatic-https#overview) · [Elastic host configuration](https://www.elastic.co/guide/en/elasticsearch/reference/8.17/docker.html#docker-prod-prerequisites)
+2. Check out this repository on the host. From its root, run `sh deploy/init-env.sh YOUR_PUBLIC_HOST`, replacing the placeholder with the DNS name alone. This creates the ignored `.env.production` with fresh database, Redis, session and encryption secrets. Retain this file alongside your data backups.
+3. Set `GOOGLE_CLIENT_ID` and `GOOGLE_CLIENT_SECRET` in that file for Google login. Set `SLACK_CLIENT_ID` and `SLACK_CLIENT_SECRET` for the Slack app with Incoming Webhooks. Add your verified Google email to `QUEUE_ADMIN_EMAILS` to enable the queue monitor. Register these exact redirect URIs with the respective providers:
+
+   - Google: `https://YOUR_PUBLIC_HOST/api/auth/google/callback`
+   - Slack: `https://YOUR_PUBLIC_HOST/api/auth/slack/callback`
+
+4. Start the stack and create the Ethereal senders:
+
+   ```sh
+   docker compose --env-file .env.production -f deploy/compose.yaml up --build -d
+   docker compose --env-file .env.production -f deploy/compose.yaml exec -T api node server/dist/setup-senders.js
+   ```
+
+5. Open `https://YOUR_PUBLIC_HOST/api/health` to verify HTTPS and PostgreSQL connectivity. Open `https://YOUR_PUBLIC_HOST`, sign in, and schedule the sample CSV to verify worker delivery and search. Connect Slack and reach the hourly limit to verify the channel notification. Add the confirmed public URL to the submission.
+
 ## Run locally
 
 Use Node.js 22.12 or later, npm, and Docker Compose. Run commands from the repository root.
