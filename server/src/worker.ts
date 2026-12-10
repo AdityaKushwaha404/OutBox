@@ -4,7 +4,6 @@ import { config } from "./config.js";
 import { db, migrate } from "./db.js";
 import { queue, queueName, connection } from "./queue.js";
 import { deliver, notifySlack } from "./delivery.js";
-import { indexEmail } from "./search.js";
 
 await migrate();
 let stopping = false;
@@ -31,8 +30,10 @@ async function enqueue(id: string, due: Date) {
   if (state === "failed" || state === "completed") await job.retry(state);
 }
 async function dispatch(kind: string, id: string) {
-  if (kind === "index") return indexEmail(id);
+  // Clear indexing tasks left by deployments that used Elasticsearch.
+  if (kind === "index") return;
   if (kind === "alert") return notifySlack(id);
+  if (kind !== "enqueue") throw Error("Unknown outbox task");
   const {
     rows: [e],
   } = await db.query(

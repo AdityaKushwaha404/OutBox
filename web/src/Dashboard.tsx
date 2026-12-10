@@ -54,9 +54,13 @@ export function Dashboard({
   useEffect(() => {
     const ctrl = new AbortController();
     let timer: ReturnType<typeof setTimeout>;
+    let inFlight = false;
     setError("");
     setResult(null);
     async function load() {
+      clearTimeout(timer);
+      if (inFlight || document.hidden || ctrl.signal.aborted) return;
+      inFlight = true;
       try {
         const params = new URLSearchParams({
           view,
@@ -64,7 +68,8 @@ export function Dashboard({
           page: String(page),
         });
         const next = await api<EmailPage>("/emails?" + params, {
-          signal: ctrl.signal,
+          cache: "no-store",
+          signal: AbortSignal.any([ctrl.signal, AbortSignal.timeout(15000)]),
         });
         if (ctrl.signal.aborted) return;
         if (
@@ -79,11 +84,17 @@ export function Dashboard({
         setError("");
       } catch (err) {
         if (!ctrl.signal.aborted) setError((err as Error).message);
+      } finally {
+        inFlight = false;
       }
-      if (!ctrl.signal.aborted) timer = setTimeout(load, 5000);
+      if (!ctrl.signal.aborted && !document.hidden) timer = setTimeout(load, 2000);
     }
     void load();
+    document.addEventListener("visibilitychange", load);
+    window.addEventListener("focus", load);
     return () => {
+      document.removeEventListener("visibilitychange", load);
+      window.removeEventListener("focus", load);
       ctrl.abort();
       clearTimeout(timer);
     };

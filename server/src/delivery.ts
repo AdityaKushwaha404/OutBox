@@ -38,7 +38,6 @@ async function claim(id: string): Promise<Decision> {
         detail='Delivery unconfirmed after interruption. Check the Ethereal mailbox.' WHERE id=$1`,
         [id],
       );
-      await task(c, "index", id);
       return { kind: "done" };
     }
     await c.query(
@@ -107,7 +106,6 @@ async function claim(id: string): Promise<Decision> {
           "UPDATE emails SET due_at=$2,version=version+1 WHERE id=$1",
           [id, new Date(available)],
         );
-        await task(c, "index", id);
       }
       return { kind: "wait", at: available };
     }
@@ -128,7 +126,6 @@ async function claim(id: string): Promise<Decision> {
       "UPDATE emails SET status='sending',claimed_at=now(),version=version+1 WHERE id=$1",
       [id],
     );
-    await task(c, "index", id);
     return {
       kind: "send",
       name: e.name,
@@ -152,7 +149,6 @@ async function finish(
       WHERE id=$1 AND status='sending'`,
       [id, status, detail, preview],
     );
-    await task(c, "index", id);
   });
 }
 export async function deliver(job: Job<{ id: string }>, token?: string) {

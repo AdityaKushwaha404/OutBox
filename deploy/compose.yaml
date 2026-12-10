@@ -10,7 +10,6 @@ x-app: &app
     APP_URL: https://${PUBLIC_HOST:?Set PUBLIC_HOST}
     DATABASE_URL: postgresql://outbox:${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD}@postgres:5432/outbox
     REDIS_URL: redis://:${REDIS_PASSWORD:?Set REDIS_PASSWORD}@redis:6379/0
-    ELASTICSEARCH_URL: http://elasticsearch:9200
     SESSION_SECRET: ${SESSION_SECRET:?Set SESSION_SECRET}
     ENCRYPTION_KEY: ${ENCRYPTION_KEY:?Set ENCRYPTION_KEY}
     GOOGLE_CLIENT_ID: ${GOOGLE_CLIENT_ID:-}
@@ -76,16 +75,6 @@ services:
       interval: 5s
       timeout: 3s
       retries: 15
-  elasticsearch:
-    image: docker.elastic.co/elasticsearch/elasticsearch:8.17.4
-    restart: unless-stopped
-    networks: [data]
-    environment:
-      discovery.type: single-node
-      xpack.security.enabled: "false"
-      xpack.ml.enabled: "false"
-      ES_JAVA_OPTS: -Xms512m -Xmx512m
-    volumes: ["esdata:/usr/share/elasticsearch/data"]
 networks:
   app: {}
   data:
@@ -93,6 +82,5 @@ networks:
 volumes:
   pgdata:
   redisdata:
-  esdata:
   tls-data:
   tls-config:

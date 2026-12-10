@@ -75,7 +75,7 @@ emails.post("/batches", async (req, res) => {
       SELECT $1,$2,$3,address,$4,$5,slot,slot,$7,$8
       FROM unnest($9::text[]) WITH ORDINALITY AS r(address,n),
       LATERAL (SELECT $6::timestamptz + (n-1)*$7::integer*interval '1 second' AS slot) s RETURNING id
-    ) INSERT INTO tasks(kind,ref) SELECT k,id FROM inserted CROSS JOIN (VALUES ('enqueue'),('index')) kinds(k)`,
+    ) INSERT INTO tasks(kind,ref) SELECT 'enqueue',id FROM inserted`,
       [
         batch.id,
         owner,

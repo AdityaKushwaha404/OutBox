@@ -15,13 +15,10 @@ export const config = z
     API_PORT: positive(4000),
     DATABASE_URL: z.string().url(),
     REDIS_URL: z.string().url(),
-    ELASTICSEARCH_URL: z.string().url(),
-    ELASTICSEARCH_INDEX: z
-      .string()
-      .regex(/^[a-z0-9][a-z0-9_-]*$/)
-      .default("outbox-emails-v1"),
     SESSION_SECRET: z.string().min(32),
-    ENCRYPTION_KEY: z.string().regex(/^[a-f0-9]{64}$/i),
+    ENCRYPTION_KEY: z
+      .string()
+      .regex(/^(?:[a-f0-9]{64}|[A-Za-z0-9+/]{43}=)$/i),
     GOOGLE_CLIENT_ID: z.string().default(""),
     GOOGLE_CLIENT_SECRET: z.string().default(""),
     SLACK_CLIENT_ID: z.string().default(""),
