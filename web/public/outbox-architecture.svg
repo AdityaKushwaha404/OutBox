@@ -1,0 +1,54 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1000 612" role="img" aria-labelledby="title desc">
+<title id="title">How Outbox delivers a scheduled email</title>
+<desc id="desc">React submits a batch to Express. PostgreSQL saves recipients and durable tasks. The worker publishes delayed jobs to Redis, claims due jobs under a database lock, and sends allowed messages to Ethereal. Blocked jobs wait in Redis. The API indexes mailbox data in Elasticsearch and the worker sends hourly limit alerts to Slack.</desc>
+<defs><marker id="arrow" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="6" markerHeight="6" orient="auto"><path d="M0 0L8 4L0 8Z" fill="#477567"/></marker></defs>
+<style>text{font-family:Arial,Helvetica,sans-serif;fill:#183a32}.head{font-size:21px;font-weight:bold}.body{font-size:16px}.tag{font-size:13px;font-weight:bold;letter-spacing:1.1px}</style>
+<rect width="1000" height="612" rx="20" fill="#f6f7f1"/>
+<text x="32" y="51" font-family="Georgia,serif" font-size="32" font-weight="bold">From schedule to delivery</text>
+<text x="32" y="81" class="body">Follow one recipient through the queue. PostgreSQL keeps the record at every step.</text>
+<g fill="none" stroke="#477567" stroke-width="3" marker-end="url(#arrow)">
+<path d="M309 178h44"/><path d="M639 178h44"/><path d="M828 240v36"/><path d="M691 350h-44"/><path d="M361 350h-44"/></g>
+<rect x="32" y="115" width="276" height="124" rx="14" fill="white" stroke="#bfd0c7"/><rect x="33" y="134" width="4" height="85" rx="2" fill="#5d8475"/>
+<text x="48" y="141" class="tag">COMPOSE</text>
+<text x="48" y="170" class="head">React dashboard</text>
+<text x="48" y="198" class="body">Choose recipients, sender,</text>
+<text x="48" y="220" class="body">start time and spacing.</text>
+<rect x="362" y="115" width="276" height="124" rx="14" fill="white" stroke="#bfd0c7"/><rect x="363" y="134" width="4" height="85" rx="2" fill="#5d8475"/>
+<text x="378" y="141" class="tag">VALIDATE</text>
+<text x="378" y="170" class="head">Express API</text>
+<text x="378" y="198" class="body">Check the session, batch input</text>
+<text x="378" y="220" class="body">and idempotency key.</text>
+<rect x="692" y="115" width="276" height="124" rx="14" fill="white" stroke="#bfd0c7"/><rect x="693" y="134" width="4" height="85" rx="2" fill="#b2874d"/>
+<text x="708" y="141" class="tag">COMMIT</text>
+<text x="708" y="170" class="head">PostgreSQL</text>
+<text x="708" y="198" class="body">Save each email and its queue</text>
+<text x="708" y="220" class="body">task in one transaction.</text>
+<rect x="692" y="287" width="276" height="124" rx="14" fill="white" stroke="#bfd0c7"/><rect x="693" y="306" width="4" height="85" rx="2" fill="#b2874d"/>
+<text x="708" y="313" class="tag">PUBLISH &amp; WAIT</text>
+<text x="708" y="342" class="head">Redis / BullMQ</text>
+<text x="708" y="370" class="body">The worker publishes one</text>
+<text x="708" y="392" class="body">delayed job per recipient.</text>
+<rect x="362" y="287" width="276" height="124" rx="14" fill="white" stroke="#bfd0c7"/><rect x="363" y="306" width="4" height="85" rx="2" fill="#42765b"/>
+<text x="378" y="313" class="tag">CLAIM WHEN DUE</text>
+<text x="378" y="342" class="head">Delivery worker</text>
+<text x="378" y="370" class="body">Lock the sender window. Reserve</text>
+<text x="378" y="392" class="body">a slot or delay the job in Redis.</text>
+<rect x="32" y="287" width="276" height="124" rx="14" fill="white" stroke="#bfd0c7"/><rect x="33" y="306" width="4" height="85" rx="2" fill="#42765b"/>
+<text x="48" y="313" class="tag">SEND &amp; RECORD</text>
+<text x="48" y="342" class="head">Ethereal SMTP</text>
+<text x="48" y="370" class="body">Capture the email. The worker</text>
+<text x="48" y="392" class="body">saves its receipt in PostgreSQL.</text>
+<path d="M32 445h936" stroke="#c3d1ca"/>
+<text x="32" y="482" class="head">Restart recovery</text>
+<text x="32" y="514" class="body">On startup, the worker checks</text>
+<text x="32" y="537" class="body">unfinished SQL rows and restores</text>
+<text x="32" y="560" class="body">missing Redis jobs.</text>
+<text x="362" y="482" class="head">Mailbox search</text>
+<text x="362" y="514" class="body">The API indexes email changes in</text>
+<text x="362" y="537" class="body">Elasticsearch and checks ownership</text>
+<text x="362" y="560" class="body">when returning matches.</text>
+<text x="692" y="482" class="head">Slack alerts</text>
+<text x="692" y="514" class="body">At the hourly cap, the worker posts</text>
+<text x="692" y="537" class="body">to the connected channel using</text>
+<text x="692" y="560" class="body">a durable notification task.</text>
+</svg>

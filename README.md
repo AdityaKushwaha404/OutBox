@@ -4,7 +4,7 @@ Outbox schedules batches of email through Ethereal and tracks each recipient fro
 
 ## Demo
 
-[Watch or download the narrated demo (4 min 55 sec)](demo/outbox-demo-narrated.mp4?raw=true) · [Subtitles](demo/outbox-demo-narrated.srt) · [Sample recipients](demo/leads.csv)
+[Watch or download the narrated demo (4 min 55 sec)](demo/outbox-demo-narrated.mp4?raw=true) · [Sample recipients](demo/leads.csv)
 
 | Time | What to look for |
 | --- | --- |
@@ -80,17 +80,17 @@ Create a **Web application** OAuth client and register the exact redirect URI `h
 
 ## Architecture
 
-**Scheduling.** An authenticated `POST /api/batches` accepts up to 10,000 addresses, a sender, subject, body and ISO start time. The dashboard generates an `Idempotency-Key` UUID and reuses it on retry. PostgreSQL commits the batch, normalized unique recipients, and durable queue tasks in one transaction. A repeated identical request returns the same batch. Reusing its key for different content returns HTTP 409. Each recipient keeps a requested time of `start + position × delay`. If the sender has already used its allowance for the requested hour, the API assigns the first delivery slot at the next UTC hour and spaces the remaining slots from there. The mailbox shows both the requested time and the next delivery slot as soon as the batch is saved.
+[![Outbox architecture, from composing a batch to capturing a delivery receipt](web/public/outbox-architecture.svg)](web/public/outbox-architecture.svg)
 
-**Queues and restarts.** Workers lease outbox tasks using `FOR UPDATE SKIP LOCKED`, publish delayed BullMQ jobs, and acknowledge each task after publishing. Changing an email’s schedule gives it a new job ID. Before sending, the worker locks the email row and checks that the job still owns that delivery. Workers reconcile unfinished SQL records against Redis on startup and check overdue records periodically. If workers were offline at the due time, they deliver after recovery subject to the throttle.
+The dashboard also includes an animated walkthrough under **Project architecture**.
 
-**Limits under concurrency.** Each worker locks the email row and the window row for its authenticated user and sender. The database clock determines the UTC hour. The transaction checks the count and spacing, reserves one slot, records the send claim, and creates any Slack alert. Workers defer blocked jobs with `moveToDelayed` and release the worker slot. A sender retains the tightest hourly cap applied to its current window. The next window starts fresh. A thousand recipients can wait durably while independent senders run concurrently. Initial slots follow CSV order. When the hourly window fills, pending batch members carry their relative spacing into the next window. Simultaneous batches and retries can interleave. [BullMQ delayed job pattern](https://docs.bullmq.io/patterns/process-step-jobs)
-
-**SMTP ambiguity.** The worker commits a claim before contacting Ethereal. A stable Message-ID links the attempt to its database record. If SMTP accepts a message and the process dies before saving the receipt, SMTP provides no atomic confirmation shared with PostgreSQL. Recovery marks a stale claim failed with an explicit *delivery unconfirmed* detail after five minutes. This favors preventing duplicate mail and can leave an interrupted message unsent. Failed attempts consume quota. Ordinary restarts preserve unclaimed future work.
-
-**Search.** Elasticsearch indexes recipient, subject, and body for prefix search. The API bulk-indexes new and changed email rows using their PostgreSQL versions to prevent stale writes. It retries after outages and backfills existing mail when it connects to a new index. Search results can lag briefly behind the mailbox list. Elasticsearch filters by the signed-in owner and mailbox status. PostgreSQL rechecks both filters before returning the current rows.
-
-**Notifications.** A Slack alert has one durable logical event per sender, user and UTC hour. Delivery retries with backoff and checks the current installation. A lost HTTP acknowledgement can produce a duplicate Slack notification. A disconnected user can keep scheduling normally.
+| Question | How Outbox handles it |
+| --- | --- |
+| What happens when I schedule a batch? | Express accepts up to 10,000 addresses. One PostgreSQL transaction saves the batch, deduplicated recipients, and queue tasks. Retrying with the same idempotency key and payload returns the original batch. Each requested time is the start time plus the recipient’s position multiplied by the delay. |
+| What survives a restart? | Workers publish durable SQL tasks to BullMQ using stable job IDs. On startup they reconcile unfinished emails against Redis and restore missing jobs. An edited schedule receives a new job ID so a stale job cannot claim it. |
+| Can two workers send at once? | Independent senders can run concurrently. For a given user and sender, each worker locks the email and sender-window rows in PostgreSQL before reserving an attempt. The default is eight concurrent jobs per worker and at least two seconds between attempts. |
+| What happens at the hourly cap? | The worker moves blocked jobs to the next eligible window and preserves relative spacing within the batch. Windows use UTC. The tightest cap applied during the current window remains in effect until it resets. |
+| How do search and alerts stay current? | The API indexes versioned changes in Elasticsearch and checks ownership when returning matches. At the hourly limit, a durable task delivers a webhook to the connected Slack channel. |
 
 ## Verification
 
@@ -98,23 +98,25 @@ A clean dependency install and production build passed. Two local workers publis
 
 After restarting the API and workers, Ethereal accepted the first message from a separate batch. The two remaining messages moved into the next UTC hour, and the rate-limit webhook reached a local test receiver once. To repeat the end-to-end check with a connected Slack channel, follow [Slack and queue monitoring](#slack-and-queue-monitoring).
 
-## Features and entry points
+## Feature map
 
 | Area | Implemented | Source |
 | --- | --- | --- |
-| API and authentication | Real Google and Slack authorization flows, session rotation, logout, user-scoped batch and mailbox endpoints | [API](server/src/api.ts), [OAuth](server/src/auth.ts), [batches and mailbox](server/src/emails.ts) |
-| Persistence and scheduling | SQL outbox, delayed delivery, recovery, per-sender concurrency controls, Ethereal SMTP and Slack alerts | [Schema](server/src/schema.sql), [worker](server/src/worker.ts), [delivery](server/src/delivery.ts) |
-| Search and operations | Elasticsearch prefix search, Bull Board live monitoring | [Search](server/src/search.ts), [queue](server/src/queue.ts) |
-| Dashboard | Google profile, logout, scheduled and sent tabs, paginated tables, search, timestamps, status and previews. Edit or cancel an individual scheduled email, or remove a completed delivery from history. | [Dashboard](web/src/Dashboard.tsx) |
-| Compose | Sender selection, CSV/text upload with unique count, subject/body, local start time, delay and hourly settings | [Compose](web/src/Compose.tsx) |
+| Backend · API and authentication | Real Google and Slack authorization flows, session rotation, logout, user-scoped batch and mailbox endpoints | [API](server/src/api.ts), [OAuth](server/src/auth.ts), [batches and mailbox](server/src/emails.ts) |
+| Backend · Persistence and scheduling | SQL outbox, delayed delivery, recovery, per-sender concurrency controls, Ethereal SMTP and Slack alerts | [Schema](server/src/schema.sql), [worker](server/src/worker.ts), [delivery](server/src/delivery.ts) |
+| Backend · Search and operations | Elasticsearch prefix search, Bull Board live monitoring | [Search](server/src/search.ts), [queue](server/src/queue.ts) |
+| Frontend · Dashboard | Google profile, logout, scheduled and sent tabs, paginated tables, search, timestamps, status and previews. Edit or cancel an individual scheduled email, or remove a completed delivery from history. | [Dashboard](web/src/Dashboard.tsx) |
+| Frontend · Compose | Sender selection, CSV/text upload with unique count, subject/body, local start time, delay and hourly settings | [Compose](web/src/Compose.tsx) |
 
 ## Assumptions and trade-offs
 
 The brief supplied the Figma heading without a URL. The responsive dashboard follows the written UI requirements. Senders are operator-provisioned and shared by the workspace. Email data, integrations and rate windows belong to each signed-in user. Local development assumes loopback-only infrastructure.
 
-The demo uses Ethereal to capture test messages and keeps PostgreSQL and Redis running during the API and worker restart. If SMTP acceptance is uncertain after an interruption, the worker marks the attempt unconfirmed after five minutes. This can leave a message unsent, but avoids an automatic duplicate.
+The demo uses Ethereal to capture test messages and keeps PostgreSQL and Redis running during the API and worker restart. If SMTP acceptance is uncertain after an interruption, the worker marks the attempt unconfirmed after five minutes. This can leave a message unsent, but avoids an automatic duplicate. Failed attempts consume quota. Concurrent batches can interleave, search can lag briefly after edits, and a lost webhook acknowledgement can produce a duplicate Slack alert.
 
-## Deploy on Render
+<details>
+<summary>Optional Render deployment (API and dashboard)</summary>
+
 
 The root [Render Blueprint](render.yaml) provisions a free Node web service, PostgreSQL, and Redis-compatible Key Value. It demonstrates Google login, the dashboard, and scheduling records. The web service does not run a delivery worker, so scheduled emails remain pending and delivery-triggered Slack alerts do not run. Use the local setup for the complete delivery demonstration.
 
@@ -127,6 +129,8 @@ To enable mailbox search on Render, add `ELASTICSEARCH_URL` for a hosted HTTPS E
 
 See [Render free tier limits](https://render.com/docs/free): the web service sleeps when idle, PostgreSQL expires after 30 days, and Key Value is not persistent. Free web services cannot send SMTP on port 587 and free background workers are unavailable. The local worker and SMTP implementation remain available for the full assignment demo.
 
+</details>
+
 ## Assignment submission
 
-The assignment asks for a private repository shared with both `Mitrajit` and `Yadav036`. Submit the repository URL and a reviewer-accessible link to the final demo through the form in the brief. [Assignment brief](guideline/Software_Development_Intern_Assignment.pdf) · [Submission form](https://forms.clickup.com/9005062261/f/8cbwp3n-8876/6NNNJ92DV93PQTAYST)
+The supplied submission checklist names `Mitrajit` as the reviewer. The Google Form now directs applicants to ClickUp for submission. Include the private repository URL and a link to the narrated demo. [Original form](https://forms.gle/2qmgDJxV3HZmf9Pt8) · [Active submission form](https://forms.clickup.com/9005062261/f/8cbwp3n-8876/6NNNJ92DV93PQTAYST)

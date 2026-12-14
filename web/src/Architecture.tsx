@@ -515,6 +515,7 @@ export function Architecture({ close }: { close: () => void }) {
             <dd>The worker reads saved schedules and restores missing jobs.</dd>
           </div>
         </dl>
+        <a href="/outbox-architecture.svg" target="_blank" rel="noreferrer">Open the full architecture diagram ↗</a>
       </div>
     </Dialog>
   );
