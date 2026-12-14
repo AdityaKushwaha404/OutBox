@@ -16,14 +16,12 @@
     "web": "npm run dev -w web",
     "setup:senders": "npm run setup:senders -w server",
     "build": "npm run build --workspaces",
-    "start:render": "node server/dist/setup-senders.js && concurrently --kill-others --names api,worker \"node server/dist/api.js\" \"node server/dist/worker.js\"",
+    "start:render": "node server/dist/setup-senders.js && node server/dist/api.js",
     "setup:render-cron": "node scripts/setup-render-cron.mjs",
     "setup:env": "node scripts/setup-env.mjs"
   },
-  "dependencies": {
-    "concurrently": "^10.1.0"
-  },
   "devDependencies": {
+    "concurrently": "^10.1.0",
     "typescript": "~5.9.3"
   }
 }

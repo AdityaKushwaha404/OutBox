@@ -175,7 +175,7 @@ export function EmailTable({
                           target="_blank"
                           rel="noreferrer"
                         >
-                          {e.preview_url.startsWith("/api/") ? "Open message preview" : "Open Ethereal preview"} <ArrowUpRight size={13} />
+                          Open Ethereal preview <ArrowUpRight size={13} />
                         </a>
                       )}
                     </div>

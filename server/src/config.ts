@@ -37,15 +37,7 @@ export const config = z
     MIN_DELAY_SECONDS: positive(2),
     MAX_EMAILS_PER_HOUR: positive(200),
     ETHEREAL_ACCOUNTS: z.string().optional(),
-    MAIL_TRANSPORT: z.enum(["ethereal", "mailtrap"]).default("ethereal"),
-    MAILTRAP_SMTP_USER: z.string().optional(),
-    MAILTRAP_SMTP_PASSWORD: z.string().optional(),
   })
-  .refine(
-    (env) => env.MAIL_TRANSPORT !== "mailtrap" ||
-      Boolean(env.MAILTRAP_SMTP_USER && env.MAILTRAP_SMTP_PASSWORD),
-    { message: "Mailtrap Sandbox requires MAILTRAP_SMTP_USER and MAILTRAP_SMTP_PASSWORD" },
-  )
   .parse({ ...process.env, API_PORT: process.env.PORT || process.env.API_PORT });
 export const origin = new URL(config.APP_URL).origin;
 export const secureCookies = origin.startsWith("https://");
