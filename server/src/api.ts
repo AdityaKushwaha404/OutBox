@@ -14,6 +14,7 @@ import { db, migrate } from "./db.js";
 import { queue } from "./queue.js";
 import { signedIn, sessionInfo, auth } from "./auth.js";
 import { emails, HttpError } from "./emails.js";
+import { runSearchIndexer } from "./search.js";
 
 await migrate();
 const app = express();
@@ -30,7 +31,6 @@ app.use(
     strictTransportSecurity: secureCookies ? undefined : false,
   }),
 );
-app.use(express.json({ limit: "2mb" }));
 app.use(
   session({
     name: "outbox.sid",
@@ -112,7 +112,9 @@ const errors: express.ErrorRequestHandler = (err, _req, res, _next) => {
     return;
   }
   if (err.type === "entity.parse.failed" || err.type === "entity.too.large") {
-    res.status(err.status).json({ error: "Invalid request body." });
+    const message =
+      err.status === 413 ? "The request body is too large." : "Invalid request body.";
+    res.status(err.status).json({ error: message });
     return;
   }
   console.error("Request failed", err.name, err.code ?? "");
@@ -124,8 +126,12 @@ app.use(errors);
 const server = app.listen(config.API_PORT, config.API_HOST, () =>
   console.log("Outbox API listening on port", config.API_PORT),
 );
+const searchController = new AbortController();
+const searchIndexer = runSearchIndexer(searchController.signal);
 function close() {
+  searchController.abort();
   server.close(async () => {
+    await searchIndexer;
     await queue.close();
     await db.end();
     process.exit(0);

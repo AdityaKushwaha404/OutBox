@@ -1,0 +1,238 @@
+1
+00:00:00,000 --> 00:00:05,500
+Hi, I’m Aditya.
+This is Outbox, the email scheduler I built.
+
+2
+00:00:05,500 --> 00:00:10,500
+Let’s start the server
+and send a batch of three.
+
+3
+00:00:10,500 --> 00:00:15,500
+Once the delivery worker is ready,
+we can open the dashboard.
+
+4
+00:00:15,500 --> 00:00:21,500
+Sign-in works through Google.
+
+5
+00:00:21,500 --> 00:00:28,500
+Choosing an account
+takes us straight to the mailbox.
+
+6
+00:00:28,500 --> 00:00:31,500
+It’s empty to start with.
+
+7
+00:00:31,500 --> 00:00:38,500
+For this batch, the emails
+will come from Customer Success.
+
+8
+00:00:38,500 --> 00:00:45,500
+The first one goes out a minute from now.
+
+9
+00:00:45,500 --> 00:00:51,500
+Everyone gets the same subject and message.
+
+10
+00:00:51,500 --> 00:00:58,500
+The CSV lists Ananya Sharma,
+Arjun Patel, and Meera Nair.
+
+11
+00:00:58,500 --> 00:01:04,500
+A ten-second gap gives each person
+a different send time.
+
+12
+00:01:04,500 --> 00:01:11,500
+You can see those times
+side by side in Scheduled.
+
+13
+00:01:11,500 --> 00:01:15,500
+Let’s skip to the first delivery.
+
+14
+00:01:15,500 --> 00:01:23,500
+Ananya’s email goes first.
+The other two are still waiting.
+
+15
+00:01:23,500 --> 00:01:28,500
+Arjun’s goes next, then Meera’s.
+
+16
+00:01:28,500 --> 00:01:36,500
+In Sent, the timestamps are
+ten seconds apart, just as planned.
+
+17
+00:01:36,500 --> 00:01:43,500
+And here’s what Meera received
+in Ethereal, our test inbox.
+
+18
+00:01:43,500 --> 00:01:51,500
+What happens if the server stops?
+Let’s schedule another batch.
+
+19
+00:01:51,500 --> 00:01:58,500
+Same three people,
+this time starting in five minutes.
+
+20
+00:01:58,500 --> 00:02:04,500
+Keep an eye on Ananya’s send time.
+
+21
+00:02:04,500 --> 00:02:10,500
+Control C stops both the server and the worker.
+
+22
+00:02:10,500 --> 00:02:14,500
+A quick refresh confirms the app is offline.
+
+23
+00:02:14,500 --> 00:02:19,500
+Running the same command starts Outbox again.
+
+24
+00:02:19,500 --> 00:02:23,500
+The delivery worker is ready again, too.
+
+25
+00:02:23,500 --> 00:02:31,500
+All three emails are back,
+with their original send times.
+
+26
+00:02:31,500 --> 00:02:37,500
+While they’re waiting,
+let’s connect Slack for alerts.
+
+27
+00:02:37,500 --> 00:02:44,500
+This is where you choose
+which channel gets those alerts.
+
+28
+00:02:44,500 --> 00:02:47,500
+The channel is connected.
+
+29
+00:02:47,500 --> 00:02:54,500
+To see a delivery sooner,
+I’ll move Ananya’s email forward.
+
+30
+00:02:54,500 --> 00:02:59,500
+Arjun and Meera keep their original times.
+
+31
+00:02:59,500 --> 00:03:05,500
+The countdown ends,
+and Ananya’s email leaves the queue.
+
+32
+00:03:05,500 --> 00:03:13,500
+There it is in Sent.
+Delivery picked up after the restart.
+
+33
+00:03:13,500 --> 00:03:17,500
+For this test, emails are five seconds apart.
+
+34
+00:03:17,500 --> 00:03:21,500
+But the sender gets one try per hour.
+
+35
+00:03:21,500 --> 00:03:26,500
+All three are due within ten seconds.
+Who has to wait?
+
+36
+00:03:26,500 --> 00:03:35,500
+Let’s check the queue.
+Typing part of an address finds one recipient.
+
+37
+00:03:35,500 --> 00:03:41,500
+Clearing the search brings all three back.
+
+38
+00:03:41,500 --> 00:03:48,500
+Over in Sent, searching for “December”
+brings up the first email.
+
+39
+00:03:48,500 --> 00:03:55,500
+That one went out after the restart
+and used the hour’s slot.
+
+40
+00:03:55,500 --> 00:03:59,000
+The other two wait until two thirty.
+
+41
+00:03:59,000 --> 00:04:02,500
+Five seconds apart.
+
+42
+00:04:02,500 --> 00:04:09,500
+An earlier Slack alert shows
+what the team sees.
+
+43
+00:04:09,500 --> 00:04:14,500
+It names the sender
+and says when sending can resume.
+
+44
+00:04:14,500 --> 00:04:19,125
+Behind the scenes,
+React sends the schedule to Express.
+
+45
+00:04:19,125 --> 00:04:22,708
+Express checks it, then saves it in PostgreSQL.
+
+46
+00:04:22,708 --> 00:04:27,875
+Redis holds each job
+until the BullMQ worker picks it up.
+
+47
+00:04:27,875 --> 00:04:31,750
+The worker checks the gap and hourly limit.
+
+48
+00:04:31,750 --> 00:04:35,083
+Ethereal gets the email.
+Outbox saves the receipt.
+
+49
+00:04:35,083 --> 00:04:41,208
+Elasticsearch powers mailbox search,
+and Slack handles those alerts.
+
+50
+00:04:41,208 --> 00:04:46,750
+After a restart, the worker
+restores missing jobs from PostgreSQL.
+
+51
+00:04:46,750 --> 00:04:52,250
+That’s how a batch goes
+from scheduled to sent in Outbox.
+
+52
+00:04:52,250 --> 00:04:55,250
+Thank you for watching.

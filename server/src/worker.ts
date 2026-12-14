@@ -16,13 +16,20 @@ worker.on("failed", (job, err) =>
   console.error("Job", job?.id, "could not complete:", err.name),
 );
 
-async function enqueue(id: string, due: Date) {
-  const job = await queue.getJob(id);
+async function enqueue(id: string, wakeAt: Date, jobId: string) {
+  const job = await queue.getJob(jobId);
   if (!job) {
     await queue.add(
       "deliver",
       { id },
-      { jobId: id, delay: Math.max(0, due.getTime() - Date.now()) },
+      { jobId, delay: Math.max(0, wakeAt.getTime() - Date.now()) },
+    );
+    // An edit or delete can commit while Redis is publishing the old job.
+    await db.query(
+      `INSERT INTO tasks(kind,ref) SELECT 'remove_job',$2::uuid
+       WHERE NOT EXISTS (SELECT 1 FROM emails WHERE id=$1 AND coalesce(delivery_job_id,id)=$2)
+       ON CONFLICT DO NOTHING`,
+      [id, jobId],
     );
     return;
   }
@@ -30,23 +37,28 @@ async function enqueue(id: string, due: Date) {
   if (state === "failed" || state === "completed") await job.retry(state);
 }
 async function dispatch(kind: string, id: string) {
-  // Clear indexing tasks left by deployments that used Elasticsearch.
-  if (kind === "index") return;
   if (kind === "alert") return notifySlack(id);
+  if (kind === "remove_job") {
+    if (!(await queue.remove(id)))
+      throw new Error("Delivery job is still active");
+    return;
+  }
   if (kind !== "enqueue") throw Error("Unknown outbox task");
   const {
     rows: [e],
   } = await db.query(
-    "SELECT due_at FROM emails WHERE id=$1 AND status IN ('scheduled','sending')",
+    // Check limits at the requested time even when a later delivery slot is
+    // already known. This also applies a tighter cap and triggers any alert.
+    "SELECT least(scheduled_at,due_at) AS wake_at,coalesce(delivery_job_id,id) AS job_id FROM emails WHERE id=$1 AND status IN ('scheduled','sending')",
     [id],
   );
-  if (e) await enqueue(id, e.due_at);
+  if (e) await enqueue(id, e.wake_at, e.job_id);
 }
 async function runOutbox() {
   while (!stopping) {
     try {
       const { rows } = await db.query(`WITH picked AS (
-        SELECT kind,ref FROM tasks WHERE available_at<=now() ORDER BY
+        SELECT kind,ref FROM tasks WHERE kind IN ('enqueue','alert','remove_job') AND available_at<=now() ORDER BY
           CASE WHEN kind='alert' THEN 0 ELSE 1 END,available_at,kind,ref
           LIMIT 32 FOR UPDATE SKIP LOCKED)
         UPDATE tasks t SET available_at=now()+interval '45 seconds',revision=revision+1
@@ -92,14 +104,16 @@ async function recover() {
       let cursor = "00000000-0000-0000-0000-000000000000";
       while (!stopping) {
         const { rows } = await db.query(
-          `SELECT id,due_at FROM emails WHERE id>$1 AND status IN ('scheduled','sending')
+          `SELECT id,least(scheduled_at,due_at) AS wake_at,coalesce(delivery_job_id,id) AS job_id FROM emails WHERE id>$1 AND status IN ('scheduled','sending')
           AND ($2::boolean OR due_at < now()-interval '10 seconds') ORDER BY id LIMIT 200`,
           [cursor, first],
         );
         if (!rows.length) break;
         for (let i = 0; i < rows.length; i += 16)
           await Promise.all(
-            rows.slice(i, i + 16).map((e) => enqueue(e.id, e.due_at)),
+            rows
+              .slice(i, i + 16)
+              .map((e) => enqueue(e.id, e.wake_at, e.job_id)),
           );
         cursor = rows[rows.length - 1].id;
       }

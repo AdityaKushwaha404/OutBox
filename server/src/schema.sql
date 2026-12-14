@@ -29,8 +29,14 @@ CREATE TABLE IF NOT EXISTS emails (
 CREATE INDEX IF NOT EXISTS emails_schedule ON emails(user_id,due_at,id) WHERE status IN ('scheduled','sending');
 CREATE INDEX IF NOT EXISTS emails_history ON emails(user_id,finished_at DESC,id) WHERE status IN ('sent','failed');
 CREATE INDEX IF NOT EXISTS emails_pending_batch ON emails(batch_id,scheduled_at) WHERE status='scheduled';
-CREATE INDEX IF NOT EXISTS emails_search ON emails USING GIN (
-  to_tsvector('simple', recipient || ' ' || subject || ' ' || body)
+ALTER TABLE emails ADD COLUMN IF NOT EXISTS search_indexed_version integer NOT NULL DEFAULT 0;
+-- Existing jobs use the email ID. A changed schedule gets a fresh BullMQ job.
+ALTER TABLE emails ADD COLUMN IF NOT EXISTS delivery_job_id uuid;
+CREATE INDEX IF NOT EXISTS emails_pending_search ON emails(id) WHERE search_indexed_version <> version;
+DROP INDEX IF EXISTS emails_search;
+CREATE TABLE IF NOT EXISTS search_index_state (
+  singleton boolean PRIMARY KEY DEFAULT true CHECK (singleton),
+  index_uuid text NOT NULL
 );
 CREATE TABLE IF NOT EXISTS sender_windows (
   user_id uuid NOT NULL REFERENCES users, sender_id uuid NOT NULL REFERENCES senders,
@@ -48,3 +54,4 @@ CREATE TABLE IF NOT EXISTS tasks (
   PRIMARY KEY(kind,ref)
 );
 CREATE INDEX IF NOT EXISTS tasks_available ON tasks(available_at);
+DELETE FROM tasks WHERE kind='index';

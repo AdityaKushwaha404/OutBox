@@ -20,7 +20,7 @@ const hour = 3600000;
 const uncertainAfter = 5 * 60000;
 
 // Lock the email, then its sender window. All workers follow this lock order.
-async function claim(id: string): Promise<Decision> {
+async function claim(id: string, jobId: string | undefined): Promise<Decision> {
   return transaction(async (c) => {
     const {
       rows: [e],
@@ -29,7 +29,12 @@ async function claim(id: string): Promise<Decision> {
       FROM emails e JOIN senders s ON s.id=e.sender_id WHERE e.id=$1 FOR UPDATE OF e`,
       [id],
     );
-    if (!e || ["sent", "failed"].includes(e.status)) return { kind: "done" };
+    if (
+      !e ||
+      (e.delivery_job_id ?? e.id) !== jobId ||
+      ["sent", "failed"].includes(e.status)
+    )
+      return { kind: "done" };
     if (e.status === "sending") {
       const expires = e.claimed_at.getTime() + uncertainAfter;
       if (expires > Date.now()) return { kind: "wait", at: expires };
@@ -102,9 +107,10 @@ async function claim(id: string): Promise<Decision> {
           [e.user_id, e.sender_id, cap],
         );
       if (available !== e.due_at.getTime()) {
+        const reason = used >= cap ? "Hourly limit reached" : "Sender spacing";
         await c.query(
-          "UPDATE emails SET due_at=$2,version=version+1 WHERE id=$1",
-          [id, new Date(available)],
+          "UPDATE emails SET due_at=$2,detail=$3,version=version+1 WHERE id=$1",
+          [id, new Date(available), reason],
         );
       }
       return { kind: "wait", at: available };
@@ -123,7 +129,7 @@ async function claim(id: string): Promise<Decision> {
       ],
     );
     await c.query(
-      "UPDATE emails SET status='sending',claimed_at=now(),version=version+1 WHERE id=$1",
+      "UPDATE emails SET status='sending',claimed_at=now(),detail=NULL,version=version+1 WHERE id=$1",
       [id],
     );
     return {
@@ -143,17 +149,15 @@ async function finish(
   detail: string | null,
   preview: string | null,
 ) {
-  await transaction(async (c) => {
-    await c.query(
-      `UPDATE emails SET status=$2,finished_at=now(),detail=$3,preview_url=$4,version=version+1
-      WHERE id=$1 AND status='sending'`,
-      [id, status, detail, preview],
-    );
-  });
+  await db.query(
+    `UPDATE emails SET status=$2,finished_at=now(),detail=$3,preview_url=$4,version=version+1
+    WHERE id=$1 AND status='sending'`,
+    [id, status, detail, preview],
+  );
 }
 export async function deliver(job: Job<{ id: string }>, token?: string) {
   const id = job.data.id;
-  const result = await claim(id);
+  const result = await claim(id, job.id);
   if (result.kind === "done") return;
   if (result.kind === "wait") {
     await job.moveToDelayed(result.at, token);
@@ -203,7 +207,15 @@ export async function notifySlack(id: string) {
     [id],
   );
   if (!a?.slack_hook) return;
-  const next = new Date(a.hour_start.getTime() + hour).toISOString();
+  const next = new Intl.DateTimeFormat("en-US", {
+    timeZone: "UTC",
+    timeZoneName: "short",
+    month: "short",
+    day: "numeric",
+    hour: "numeric",
+    minute: "2-digit",
+    hour12: true,
+  }).format(a.hour_start.getTime() + hour);
   const response = await fetch(unseal(a.slack_hook), {
     method: "POST",
     signal: AbortSignal.timeout(8000),
@@ -219,5 +231,6 @@ export async function notifySlack(id: string) {
         ".",
     }),
   });
+  await response.body?.cancel();
   if (!response.ok) throw Error("Slack webhook returned " + response.status);
 }

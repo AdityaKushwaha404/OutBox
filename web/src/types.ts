@@ -2,6 +2,9 @@ export interface Sender {
   id: string;
   name: string;
   email: string;
+  used: number | null;
+  cap: number | null;
+  resets_at: string | null;
 }
 export interface User {
   name: string;
@@ -21,6 +24,7 @@ export type Session = Workspace | { user: null };
 export type View = "scheduled" | "sent";
 export interface Email {
   id: string;
+  version: number;
   recipient: string;
   subject: string;
   sender: string;
@@ -30,6 +34,18 @@ export interface Email {
   finished_at: string | null;
   detail: string | null;
   preview_url: string | null;
+}
+export interface EmailDraft {
+  id: string;
+  version: number;
+  status: Email["status"];
+  recipient: string;
+  subject: string;
+  body: string;
+  sender_id: string;
+  scheduled_at: string;
+  delay_seconds: number;
+  hourly_limit: number;
 }
 export interface EmailPage {
   items: Email[];

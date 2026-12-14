@@ -6,14 +6,40 @@ services:
       POSTGRES_PASSWORD: outbox
       POSTGRES_DB: outbox
     ports: ["127.0.0.1:5432:5432"]
-    volumes: [pgdata:/var/lib/postgresql/data]
+    volumes: ["pgdata:/var/lib/postgresql/data"]
+    healthcheck:
+      test: ["CMD", "pg_isready", "-h", "127.0.0.1", "-U", "outbox", "-d", "outbox"]
+      interval: 3s
+      timeout: 2s
+      retries: 20
     restart: unless-stopped
   redis:
     image: redis:7.4-alpine
     command: [redis-server, --appendonly, "yes", --maxmemory-policy, noeviction]
     ports: ["127.0.0.1:6379:6379"]
-    volumes: [redisdata:/data]
+    volumes: ["redisdata:/data"]
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 3s
+      timeout: 2s
+      retries: 20
+    restart: unless-stopped
+  elasticsearch:
+    image: docker.elastic.co/elasticsearch/elasticsearch:8.19.26
+    environment:
+      discovery.type: single-node
+      xpack.security.enabled: "false"
+      xpack.ml.enabled: "false"
+      ES_JAVA_OPTS: -Xms512m -Xmx512m
+    ports: ["127.0.0.1:9200:9200"]
+    volumes: ["esdata:/usr/share/elasticsearch/data"]
+    healthcheck:
+      test: ["CMD", "curl", "-fsS", "http://localhost:9200/_cluster/health?wait_for_status=yellow&timeout=2s"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
     restart: unless-stopped
 volumes:
   pgdata:
   redisdata:
+  esdata:

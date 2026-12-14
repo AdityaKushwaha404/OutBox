@@ -167,7 +167,11 @@ export const sessionInfo: RequestHandler = async (req, res) => {
     return;
   }
   const { rows: senders } = await db.query(
-    "SELECT id,name,email FROM senders ORDER BY name,email",
+    `SELECT s.id,s.name,s.email,w.used,w.cap,w.hour_start + interval '1 hour' AS resets_at
+       FROM senders s LEFT JOIN sender_windows w
+         ON w.sender_id=s.id AND w.user_id=$1 AND w.hour_start + interval '1 hour' > now()
+       ORDER BY s.name,s.email`,
+    [req.session.userId],
   );
   res.json({
     user,

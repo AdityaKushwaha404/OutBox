@@ -1,10 +1,12 @@
 import { useCallback, useEffect, useState } from "react";
 import { createRoot } from "react-dom/client";
-import { ArrowUpRight, Mail, Send } from "lucide-react";
 import "@fontsource-variable/dm-sans";
+import "@fontsource/instrument-serif/latin-400.css";
+import "@fontsource/instrument-serif/latin-400-italic.css";
 import "./styles.css";
-import { Brand, Notice, State } from "./components";
+import { Notice, State } from "./components";
 import { Dashboard } from "./Dashboard";
+import { ClockProvider } from "./time";
 import { api, type Session } from "./types";
 const messages: Record<string, string> = {
   "google-setup":
@@ -50,63 +52,38 @@ function App() {
   if (!session) return <State kind="loading" label="Opening workspace…" />;
   if (session.user)
     return (
-      <Dashboard
-        workspace={session}
-        message={message}
-        setMessage={setMessage}
-        onUpdate={refresh}
-        onLogout={() => {
-          setSession({ user: null });
-          setMessage("");
-        }}
-      />
+      <ClockProvider>
+        <Dashboard
+          workspace={session}
+          message={message}
+          setMessage={setMessage}
+          onUpdate={refresh}
+          onLogout={() => {
+            setSession({ user: null });
+            setMessage("");
+          }}
+        />
+      </ClockProvider>
     );
   return (
     <main className="login">
-      <header>
-        <Brand />
-      </header>
-      <section className="login-panel">
-        <div className="login-copy">
-          <h1>
-            Your email
-            <br />
-            workspace.
-          </h1>
-          <p>
-            Sign in to schedule emails, choose your sender, and follow every
-            delivery.
-          </p>
-          {message && <Notice text={message} dismiss={() => setMessage("")} />}
-          <a className="google" href="/api/auth/google">
-            <span aria-hidden="true" className="google-letter">
-              G
-            </span>
-            Continue with Google
-            <ArrowUpRight size={17} />
-          </a>
-        </div>
-        <div className="post-art" aria-hidden="true">
-          <div className="postmark">
-            <Send size={24} />
-          </div>
-          <div className="letter">
-            <span className="letter-mark">
-              <Mail size={24} />
-            </span>
-            <i />
-            <i />
-            <i />
-          </div>
-          <div className="envelope">
-            <div />
-          </div>
-          <div className="post-lines">
-            <i />
-            <i />
-            <i />
-          </div>
-        </div>
+      <section className="login-card" aria-labelledby="login-title">
+        <header className="login-header">
+          <span className="brand">
+            Outbox<span className="brand-dot">.</span>
+          </span>
+        </header>
+        <h1 id="login-title">
+          Schedule your <em>emails.</em>
+        </h1>
+        <p className="login-description">
+          Choose when to send a batch, set the time between emails, and track
+          each delivery in your mailbox.
+        </p>
+        {message && <Notice text={message} dismiss={() => setMessage("")} />}
+        <a className="google" href="/api/auth/google">
+          Continue with Google
+        </a>
       </section>
     </main>
   );

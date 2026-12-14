@@ -1,0 +1,250 @@
+.architecture-dialog {
+  --arch-rule: #e1dfd8;
+  --arch-inset: clamp(12px, 2vw, 24px);
+  width: min(1216px, calc(100% - 32px));
+  max-height: 95dvh;
+  border: 1px solid var(--arch-rule);
+  border-radius: 19px;
+  background: #fbfaf8;
+  color: #20392d;
+}
+.architecture-dialog::backdrop {
+  background: rgb(34 34 39 / 48%);
+  backdrop-filter: blur(6px);
+}
+.architecture-dialog .dialog-head {
+  padding: 14px clamp(15px, 2.2vw, 32px);
+  background: #fbfaf8;
+  border: 0;
+}
+.architecture-dialog .dialog-head h2 {
+  font-size: clamp(30px, 3.1vw, 46px);
+  line-height: 1.06;
+}
+.architecture-dialog .dialog-head .icon-button {
+  width: 33px;
+  height: 33px;
+  border-radius: 50%;
+  background: #f0efeb;
+}
+.arch-walkthrough {
+  padding: 0 clamp(15px, 2.2vw, 32px) 18px;
+}
+.arch-board {
+  --delivery: #286643;
+  --records: #526481;
+  --branch: #77624b;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  margin: 0;
+  overflow: hidden;
+  border: 1px solid var(--arch-rule);
+  border-radius: 13px;
+  background: #fff;
+}
+.arch-board figcaption {
+  padding: 0 0 0 var(--arch-inset);
+  color: #292b2d;
+  font-size: 18px;
+  font-weight: 650;
+}
+.arch-map {
+  grid-column: 1 / -1;
+  display: block;
+  width: 100%;
+  height: auto;
+}
+.arch-support-band {
+  fill: #f7f6f3;
+}
+.arch-map text {
+  font-family: "DM Sans Variable", sans-serif;
+}
+.arch-support-title,
+.arch-edge-label {
+  fill: #536456;
+  font-weight: 550;
+}
+.arch-support-title {
+  font-size: 13px;
+}
+.arch-edge-label {
+  font-size: 12px;
+}
+.arch-wire,
+.arch-arrow,
+.arch-trail {
+  fill: none;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.arch-wire.delivery,
+.arch-arrow.delivery {
+  stroke: #688874;
+  stroke-width: 2;
+}
+.arch-wire.records,
+.arch-arrow.records,
+.arch-wire.branch,
+.arch-arrow.branch {
+  stroke: #929f94;
+  stroke-width: 1.45;
+}
+.arch-wire.records,
+.arch-wire.branch {
+  stroke-dasharray: 3 4;
+}
+.arch-pass.delivery {
+  color: var(--delivery);
+}
+.arch-pass.records {
+  color: var(--records);
+}
+.arch-pass.branch {
+  color: var(--branch);
+}
+.arch-trail {
+  stroke: currentColor;
+  stroke-width: 2.8;
+}
+.arch-transfer .arch-aura {
+  fill: currentColor;
+  opacity: 0.13;
+}
+.arch-transfer rect {
+  fill: currentColor;
+  stroke: #fffefa;
+  stroke-width: 1.2;
+}
+.arch-symbol {
+  fill: none;
+  stroke: white;
+  stroke-width: 1.6;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.arch-landing {
+  fill: none;
+  stroke: #4d8664;
+  stroke-width: 2;
+}
+.arch-station-role {
+  fill: #223d30;
+  font-weight: 670;
+  font-size: 18px;
+  letter-spacing: -0.4px;
+}
+.arch-station-name {
+  fill: #536358;
+  font-size: 14px;
+}
+.arch-support-label .arch-station-role {
+  font-size: 16px;
+  font-weight: 600;
+}
+.arch-support-label .arch-station-name {
+  font-size: 13.5px;
+}
+.arch-buttons {
+  display: flex;
+  gap: 6px;
+  margin: 12px var(--arch-inset) 10px 8px;
+}
+.arch-buttons button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-width: 72px;
+  min-height: 36px;
+  padding: 0 10px;
+  border: 1px solid var(--arch-rule);
+  border-radius: 8px;
+  background: white;
+  color: #383938;
+  font-size: 13px;
+  font-weight: 600;
+}
+.arch-buttons button:hover {
+  border-color: #b9b7b0;
+  background: #f7f6f3;
+}
+.arch-buttons button:focus-visible {
+  outline: 2px solid #565a64;
+  outline-offset: 2px;
+}
+.arch-caption {
+  grid-column: 1 / -1;
+  margin: 0;
+  padding: 13px var(--arch-inset);
+  border-top: 1px solid var(--arch-rule);
+  color: #373937;
+  font-size: 15px;
+  line-height: 1.5;
+}
+.arch-notes {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 24px;
+  margin: 20px 0 2px;
+}
+.arch-notes > div + div {
+  border-inline-start: 1px solid var(--arch-rule);
+  padding-inline-start: 24px;
+}
+.arch-notes dt {
+  font-size: 14px;
+  font-weight: 680;
+}
+.arch-notes dd {
+  margin: 3px 0 0;
+  color: #4c6053;
+  font-size: 14px;
+  line-height: 1.45;
+}
+@media (max-width: 820px) {
+  .architecture-dialog {
+    width: calc(100% - 12px);
+  }
+  .architecture-dialog .dialog-head {
+    padding: 10px 12px;
+  }
+  .arch-walkthrough {
+    padding: 0 8px 10px;
+  }
+  .arch-map {
+    max-height: min(64dvh, 610px);
+  }
+  .arch-board figcaption {
+    font-size: 16px;
+  }
+  .arch-buttons {
+    margin-block: 8px;
+  }
+  .arch-buttons button {
+    min-width: 58px;
+    padding: 0 7px;
+  }
+  .arch-caption {
+    padding-block: 0;
+    align-content: center;
+    min-height: calc(2lh + 18px);
+    font-size: 14px;
+  }
+  .arch-notes {
+    grid-template-columns: 1fr;
+    margin-top: 8px;
+    gap: 5px;
+  }
+  .arch-notes > div {
+    padding: 4px 6px;
+  }
+  .arch-notes > div + div {
+    border: none;
+    padding-inline-start: 6px;
+  }
+  .arch-notes dd {
+    margin-top: 2px;
+  }
+}

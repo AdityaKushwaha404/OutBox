@@ -37,7 +37,7 @@ export async function migrate() {
 }
 export async function task(
   client: Conn,
-  kind: "enqueue" | "alert",
+  kind: "enqueue" | "alert" | "remove_job" | "unindex",
   id: string,
 ) {
   await client.query(

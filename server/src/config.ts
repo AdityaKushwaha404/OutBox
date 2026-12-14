@@ -15,6 +15,14 @@ export const config = z
     API_PORT: positive(4000),
     DATABASE_URL: z.string().url(),
     REDIS_URL: z.string().url(),
+    ELASTICSEARCH_URL: z
+      .union([z.literal(""), z.url({ protocol: /^https?$/ })])
+      .default(process.env.RENDER === "true" ? "" : "http://127.0.0.1:9200"),
+    ELASTICSEARCH_API_KEY: z.string().default(""),
+    ELASTICSEARCH_INDEX: z
+      .string()
+      .regex(/^[a-z0-9][a-z0-9_-]{0,199}$/)
+      .default("outbox-mailbox-v1"),
     SESSION_SECRET: z.string().min(32),
     ENCRYPTION_KEY: z
       .string()
