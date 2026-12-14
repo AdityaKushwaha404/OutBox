@@ -277,6 +277,21 @@ export async function searchEmails(
 ) {
   const terms = query.match(/[\p{L}\p{N}]+/gu) ?? [];
   if (!terms.length) return { ids: [] as string[], total: 0 };
+  if (!endpoint) {
+    // Use the same word-prefix intersection and mailbox ordering as the index.
+    const direction = statuses.includes("sent") ? "DESC" : "ASC";
+    const { rows: [result] } = await db.query<{ ids: string[]; total: number }>(
+      `WITH matches AS (
+         SELECT id,coalesce(finished_at,due_at) AS sort_time FROM emails
+         WHERE user_id=$1 AND status=ANY($2::text[]) AND
+           to_tsvector('simple', regexp_replace(recipient || ' ' || subject || ' ' || body,
+             '[^[:alnum:]]+', ' ', 'g')) @@ to_tsquery('simple',$3)
+       ) SELECT ARRAY(SELECT id FROM matches ORDER BY sort_time ${direction},id
+                 LIMIT $4 OFFSET $5) AS ids, (SELECT count(*)::int FROM matches) AS total`,
+      [owner, statuses, terms.map((term) => term + ":*").join(" & "), size, (page - 1) * size],
+    );
+    return result;
+  }
   const response = await elastic(
     `${index}/_search?allow_partial_search_results=false`,
     {

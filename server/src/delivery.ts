@@ -11,7 +11,7 @@ type Decision =
       kind: "send";
       name: string;
       sender: string;
-      cipher: string;
+      cipher: string | null;
       recipient: string;
       subject: string;
       body: string;
@@ -40,7 +40,7 @@ async function claim(id: string, jobId: string | undefined): Promise<Decision> {
       if (expires > Date.now()) return { kind: "wait", at: expires };
       await c.query(
         `UPDATE emails SET status='failed',finished_at=now(),version=version+1,
-        detail='Delivery unconfirmed after interruption. Check the Ethereal mailbox.' WHERE id=$1`,
+        detail='Delivery unconfirmed after interruption. Check the test mailbox.' WHERE id=$1`,
         [id],
       );
       return { kind: "done" };
@@ -164,16 +164,20 @@ export async function deliver(job: Job<{ id: string }>, token?: string) {
     throw new DelayedError();
   }
   let preview: string | null = null;
+  const mailtrap = config.MAIL_TRANSPORT === "mailtrap";
   try {
+    if (!mailtrap && !result.cipher) throw new Error("Missing Ethereal sender credentials");
     const mailer = nodemailer.createTransport({
-      host: "smtp.ethereal.email",
-      port: 587,
+      host: mailtrap ? "sandbox.smtp.mailtrap.io" : "smtp.ethereal.email",
+      port: mailtrap ? 2525 : 587,
       secure: false,
       requireTLS: true,
       connectionTimeout: 15000,
       greetingTimeout: 15000,
       socketTimeout: 30000,
-      auth: { user: result.sender, pass: unseal(result.cipher) },
+      auth: mailtrap
+        ? { user: config.MAILTRAP_SMTP_USER, pass: config.MAILTRAP_SMTP_PASSWORD }
+        : { user: result.sender, pass: unseal(result.cipher!) },
     });
     const receipt = await mailer.sendMail({
       from: { name: result.name, address: result.sender },
@@ -182,7 +186,7 @@ export async function deliver(job: Job<{ id: string }>, token?: string) {
       text: result.body,
       messageId: "<" + id + "@outbox.local>",
     });
-    preview = nodemailer.getTestMessageUrl(receipt) || null;
+    preview = mailtrap ? `/api/emails/${id}/preview` : nodemailer.getTestMessageUrl(receipt) || null;
   } catch (error) {
     const smtp = error as { code?: string; responseCode?: number };
     const code = smtp.responseCode || smtp.code || "unknown";
@@ -195,7 +199,7 @@ export async function deliver(job: Job<{ id: string }>, token?: string) {
     return;
   }
   // A DB error here is retried by BullMQ. The committed send claim prevents a second SMTP call.
-  await finish(id, "sent", null, preview);
+  await finish(id, "sent", mailtrap ? "Accepted by Mailtrap Sandbox" : null, preview);
 }
 
 export async function notifySlack(id: string) {

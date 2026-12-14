@@ -9,8 +9,10 @@ CREATE TABLE IF NOT EXISTS sessions (
 CREATE INDEX IF NOT EXISTS sessions_expire ON sessions(expire);
 CREATE TABLE IF NOT EXISTS senders (
   id uuid PRIMARY KEY DEFAULT gen_random_uuid(), name text NOT NULL,
-  email text NOT NULL UNIQUE, password_cipher text NOT NULL
+  email text NOT NULL UNIQUE, password_cipher text
 );
+-- Hosted senders share the sandbox login supplied by the deployment.
+ALTER TABLE senders ALTER COLUMN password_cipher DROP NOT NULL;
 CREATE TABLE IF NOT EXISTS batches (
   id uuid PRIMARY KEY DEFAULT gen_random_uuid(), user_id uuid NOT NULL REFERENCES users,
   request_key uuid NOT NULL, fingerprint text NOT NULL, size integer NOT NULL,

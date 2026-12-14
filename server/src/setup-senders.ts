@@ -23,7 +23,11 @@ async function save(name: string, user: string, password: string) {
 }
 try {
   await migrate();
-  if (config.ETHEREAL_ACCOUNTS) {
+  if (config.MAIL_TRANSPORT === "mailtrap") {
+    await db.query(`INSERT INTO senders(name,email) VALUES
+      ('Outreach','outreach@outbox.example'),('Customer Success','support@outbox.example')
+      ON CONFLICT(email) DO NOTHING`);
+  } else if (config.ETHEREAL_ACCOUNTS) {
     for (const a of accounts.parse(JSON.parse(config.ETHEREAL_ACCOUNTS)))
       await save(a.name, a.user, a.pass);
   } else {
@@ -37,7 +41,7 @@ try {
   }
 } catch {
   console.error(
-    "Sender setup failed. Check PostgreSQL and Ethereal connectivity, or set ETHEREAL_ACCOUNTS in .env and rerun.",
+    "Sender setup failed. Check PostgreSQL and the configured test mail provider.",
   );
   process.exitCode = 1;
 } finally {

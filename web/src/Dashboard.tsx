@@ -390,7 +390,7 @@ export function Dashboard({
             <State kind="empty" label="No deliveries yet">
               <p>
                 Completed attempts will appear here with their status and
-                Ethereal preview when available.
+                a message preview when available.
               </p>
               <button
                 className="secondary"

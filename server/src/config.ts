@@ -10,7 +10,7 @@ const positive = (fallback: number) =>
   z.coerce.number().int().positive().default(fallback);
 export const config = z
   .object({
-    APP_URL: z.string().url().default("http://localhost:5173"),
+    APP_URL: z.string().url().default(process.env.RENDER_EXTERNAL_URL || "http://localhost:5173"),
     API_HOST: z.string().min(1).default("127.0.0.1"),
     API_PORT: positive(4000),
     DATABASE_URL: z.string().url(),
@@ -37,7 +37,15 @@ export const config = z
     MIN_DELAY_SECONDS: positive(2),
     MAX_EMAILS_PER_HOUR: positive(200),
     ETHEREAL_ACCOUNTS: z.string().optional(),
+    MAIL_TRANSPORT: z.enum(["ethereal", "mailtrap"]).default("ethereal"),
+    MAILTRAP_SMTP_USER: z.string().optional(),
+    MAILTRAP_SMTP_PASSWORD: z.string().optional(),
   })
+  .refine(
+    (env) => env.MAIL_TRANSPORT !== "mailtrap" ||
+      Boolean(env.MAILTRAP_SMTP_USER && env.MAILTRAP_SMTP_PASSWORD),
+    { message: "Mailtrap Sandbox requires MAILTRAP_SMTP_USER and MAILTRAP_SMTP_PASSWORD" },
+  )
   .parse({ ...process.env, API_PORT: process.env.PORT || process.env.API_PORT });
 export const origin = new URL(config.APP_URL).origin;
 export const secureCookies = origin.startsWith("https://");

@@ -104,6 +104,20 @@ emails.get("/emails/:id", async (req, res) => {
   res.json(email);
 });
 
+emails.get("/emails/:id/preview", async (req, res) => {
+  const id = z.uuid().parse(req.params.id);
+  const { rows: [email] } = await db.query(
+    `SELECT s.email AS sender,e.recipient,e.subject,e.body FROM emails e
+     JOIN senders s ON s.id=e.sender_id
+     WHERE e.id=$1 AND e.user_id=$2 AND e.status='sent' AND e.preview_url=$3`,
+    [id, req.session.userId, `/api/emails/${id}/preview`],
+  );
+  if (!email) throw new HttpError(404, "Preview unavailable.");
+  res.type("text/plain").send(
+    `From: ${email.sender}\nTo: ${email.recipient}\nSubject: ${email.subject}\n\n${email.body}`,
+  );
+});
+
 emails.patch("/emails/:id", json({ limit: "256kb" }), async (req, res) => {
   const id = z.uuid().parse(req.params.id);
   const input = editSchema.parse(req.body);
