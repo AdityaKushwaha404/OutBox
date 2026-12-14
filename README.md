@@ -117,17 +117,31 @@ The demo uses Ethereal to capture test messages and keeps PostgreSQL and Redis r
 <details>
 <summary>Optional Render deployment (API and dashboard)</summary>
 
+The root [Render Blueprint](render.yaml) runs the dashboard, API, and delivery worker together on one free web service. It provisions free PostgreSQL and Key Value services, and configures Mailtrap Sandbox so you can demonstrate scheduling and captured message previews without attempting to deliver real email. Mailbox search uses PostgreSQL when Elasticsearch is not configured. Slack alerts and hosted Elasticsearch are optional and are not needed for the free demo.
 
-The root [Render Blueprint](render.yaml) provisions a free Node web service, PostgreSQL, and Redis-compatible Key Value. It demonstrates Google login, the dashboard, and scheduling records. The web service does not run a delivery worker, so scheduled emails remain pending and delivery-triggered Slack alerts do not run. Use the local setup for the complete delivery demonstration.
+1. Push the repository to GitHub. In Render, choose **New → Blueprint**, connect the repository, and apply `render.yaml`.
+2. In the Blueprint prompts or the `outbox-api` service environment, provide:
 
-1. Push this repository to GitHub.
-2. In Render, choose **New → Blueprint**, connect the repository and apply `render.yaml`. The blueprint generates the session and encryption secrets. It initializes the test sender accounts at startup over HTTPS, so no Render Shell is required. If automatic sender setup fails, supply existing Ethereal accounts via `ETHEREAL_ACCOUNTS` in the web service environment and redeploy.
-3. After the first deploy, copy the `outbox-api` service's HTTPS URL. In Google Cloud, create a Web application OAuth client and register `https://YOUR_RENDER_HOST/api/auth/google/callback` as an authorized redirect URI. Add `GOOGLE_CLIENT_ID` and `GOOGLE_CLIENT_SECRET` to the `outbox-api` environment and redeploy.
-4. Open `https://YOUR_RENDER_HOST/api/health`, then sign in and schedule [the sample lead file](demo/leads.csv). The schedule is saved in PostgreSQL. You can add `QUEUE_ADMIN_EMAILS` to enable the queue monitor, which will remain empty without the worker.
+   | Key | Value |
+   | --- | --- |
+   | `GOOGLE_CLIENT_ID` | OAuth 2.0 Client ID for a Google **Web application** |
+   | `GOOGLE_CLIENT_SECRET` | Client secret for that Google OAuth client |
+   | `MAILTRAP_SMTP_USER` | Username from your Mailtrap Email Sandbox SMTP settings |
+   | `MAILTRAP_SMTP_PASSWORD` | Password from those Mailtrap SMTP settings |
 
-To enable mailbox search on Render, add `ELASTICSEARCH_URL` for a hosted HTTPS Elasticsearch endpoint and `ELASTICSEARCH_API_KEY` for its encoded API key to the web service environment. Give the key `manage`, `read`, and `write` privileges on the dedicated search alias and its backing index, `outbox-mailbox-v1` and `outbox-mailbox-v1-docs` by default. Redeploy and allow the API to backfill the index. The basic mailbox lists work while Elasticsearch is unconfigured or unavailable.
+   Render generates `SESSION_SECRET` and `ENCRYPTION_KEY`, and supplies the database URL, Redis URL, public service URL, and port. The Blueprint sets `MAIL_TRANSPORT=mailtrap` and starts the API and worker together. Do not use real recipient data: Mailtrap Sandbox captures messages instead of delivering them.
+3. After the first deployment, copy the service's public HTTPS URL. In Google Cloud, configure the OAuth consent screen for **External** users and add the invigilator's Google account under **Test users**. Create a Web application OAuth client and add this exact authorized redirect URI: `https://YOUR_RENDER_HOST/api/auth/google/callback`. Replace `YOUR_RENDER_HOST` with the Render hostname, then add the client ID and secret to Render if you have not already and redeploy.
+4. Visit `https://YOUR_RENDER_HOST/api/health`; it should return `{"status":"ok"}`. Open the site, sign in with an allowed test account, and schedule [the sample lead file](demo/leads.csv). Sent messages are captured in the Mailtrap Sandbox; the app's message preview is also available in the mailbox.
+5. To reduce cold starts, create an account at [cron-job.org](https://cron-job.org/), generate an API key in its settings, and run this from your computer (replace the hostname; do not commit or share the API key):
 
-See [Render free tier limits](https://render.com/docs/free): the web service sleeps when idle, PostgreSQL expires after 30 days, and Key Value is not persistent. Free web services cannot send SMTP on port 587 and free background workers are unavailable. The local worker and SMTP implementation remain available for the full assignment demo.
+   ```sh
+   export CRONJOB_API_KEY=your-cron-job-org-api-key
+   npm run setup:render-cron -- https://YOUR_RENDER_HOST
+   ```
+
+   This creates or updates a free cron job that requests `/api/health` every 10 minutes. It must be run once after the service is deployed. The cron service is independent of your computer, but does not guarantee zero cold starts or uninterrupted uptime.
+
+The free Render web service sleeps after 15 minutes without inbound traffic; free web instances also share a monthly 750-hour allowance. Free PostgreSQL has a 1 GB limit and expires after 30 days. Free Key Value is in-memory and loses its data on restart, so this setup is for a short demonstration, not production. The worker rebuilds scheduled queue jobs from PostgreSQL after Redis restarts. Free Render web services block outbound SMTP on ports 25, 465, and 587; this deployment uses Mailtrap Sandbox on port 2525 and does not send actual email. See [Render free-tier limits](https://render.com/docs/free), [cron-job.org's API documentation](https://docs.cron-job.org/rest-api.html), and [Google's OAuth setup](https://developers.google.com/identity/openid-connect/openid-connect).
 
 </details>
 
